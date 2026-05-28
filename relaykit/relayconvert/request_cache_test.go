@@ -802,3 +802,40 @@ func TestChatResponsesCacheTypedLoss(t *testing.T) {
 	_, err = ConvertRequest(t.Context(), nil, types.RelayFormatOpenAIResponses, req)
 	require.ErrorContains(t, err, "prompt_cache_breakpoint")
 }
+
+func TestClaudeCacheInlineFile(t *testing.T) {
+	const pdf = "JVBERi0xLjQ="
+	const history = `{"role":"user","content":[
+		{"type":"file","file":{"filename":"report.pdf","file_data":"` + pdf + `"},"prompt_cache_breakpoint":{"mode":"explicit"}},
+		{"type":"text","text":"later","cache_control":{"type":"ephemeral"}}]}`
+	req := cacheHistory(t, types.RelayFormatOpenAI, history)
+	got, err := ConvertRequest(t.Context(), cacheMeta(""), types.RelayFormatClaude, req)
+	require.NoError(t, err)
+	out := got.Value.(*dto.ClaudeRequest)
+	require.Len(t, out.Messages, 1)
+	parts, err := out.Messages[0].ParseContent()
+	require.NoError(t, err)
+	require.Len(t, parts, 2)
+	assert.Equal(t, "document", parts[0].Type)
+	assert.NotEmpty(t, parts[0].CacheControl)
+	assert.NotEmpty(t, parts[1].CacheControl)
+
+	const unsupported = `{"role":"user","content":[
+		{"type":"file","file":{"filename":"report.pdf"},"cache_control":{"type":"ephemeral"}},
+		{"type":"text","text":"later","cache_control":{"type":"ephemeral"}}]}`
+	req = cacheHistory(t, types.RelayFormatOpenAI, unsupported)
+	got, err = ConvertRequest(t.Context(), cacheMeta(""), types.RelayFormatClaude, req)
+	require.NoError(t, err)
+	out = got.Value.(*dto.ClaudeRequest)
+	parts, err = out.Messages[0].ParseContent()
+	require.NoError(t, err)
+	require.Len(t, parts, 1)
+	assert.Equal(t, "text", parts[0].Type)
+	assert.Empty(t, parts[0].CacheControl)
+	require.NotEmpty(t, got.Diagnostics)
+	assert.Equal(t, "cache_prefix_changed", got.Diagnostics[0].Code)
+
+	_, err = ConvertRequest(t.Context(), cacheMeta(types.ConversionLossPolicyStrict), types.RelayFormatClaude, req)
+	var loss *types.ConversionLossError
+	require.ErrorAs(t, err, &loss)
+}
