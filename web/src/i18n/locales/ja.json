@@ -6834,6 +6834,7 @@
     "This price applies once per request, even for multiple images. Multiply by image_count to charge per image.": "複数の画像を生成しても、1 リクエストにつき 1 回分の料金です。画像ごとに課金するには、価格に image_count を掛けてください。",
     "This project must be used in compliance with the": "このプロジェクトは、以下を遵守して使用する必要があります",
     "This provider is unavailable for this model.": "このプロバイダーでは現在このモデルを利用できません。",
+    "This record was written by a pre-upgrade instance and lacks audit info. Upgrade the instance to record server IP, callback IP, payment method and system version.": "古いバージョンのインスタンスがこの記録を書き込み、監査情報がありません。最新に更新し、サーバーIP・コールバックIP・支払方法・OSバージョンの記録を有効にしてください。",
     "This release was withdrawn.": "このバージョンは公開が取り消されました。",
     "This removes {{count}} failed models from this channel. This action cannot be undone.": "この操作はこのチャンネルから失敗した {{count}} 個のモデルを削除します。元に戻せません。",
     "This reply would be stopped": "この回答は停止されます",
