@@ -26,6 +26,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CacheStatsDialog } from '@/features/system-settings/general/channel-affinity/cache-stats-dialog'
 import { useSidebarConfig } from '@/hooks/use-sidebar-config'
 
+import { AuditDialog } from './components/dialogs/audit-dialog'
+import { DetailsDialog } from './components/dialogs/details-dialog'
 import { UserInfoDialog } from './components/dialogs/user-info-dialog'
 import {
   type LogsViewScope,
@@ -70,8 +72,18 @@ function UsageLogsContent() {
     affinityTarget,
     affinityDialogOpen,
     setAffinityDialogOpen,
+    auditLog,
+    auditDialogOpen,
+    setAuditDialogOpen,
+    openAuditDialog,
+    auditLogs,
+    detailsLog,
+    detailsDialogOpen,
+    setDetailsDialogOpen,
+    openDetailsDialog,
   } = useUsageLogsContext()
-  const { canManageScope, viewScope, setViewScope } = useLogsViewScope()
+  const { canManageScope, viewScope, setViewScope, isAdminView, isRootView } =
+    useLogsViewScope()
   const tabNavGroups = useMemo<NavGroup[]>(
     () => [
       {
@@ -181,6 +193,35 @@ function UsageLogsContent() {
             : null
         }
       />
+
+      {detailsLog && (
+        <DetailsDialog
+          log={detailsLog}
+          isAdmin={isAdminView}
+          isRoot={isRootView}
+          open={detailsDialogOpen}
+          onOpenChange={setDetailsDialogOpen}
+          onOpenAudit={(log) => {
+            setDetailsDialogOpen(false)
+            openAuditDialog(log)
+          }}
+        />
+      )}
+
+      {auditLog && (
+        <AuditDialog
+          log={auditLog}
+          isAdmin={isAdminView}
+          open={auditDialogOpen}
+          onOpenChange={setAuditDialogOpen}
+          auditLogs={auditLogs}
+          onSelectLog={openAuditDialog}
+          onOpenDetails={(log) => {
+            setAuditDialogOpen(false)
+            openDetailsDialog(log)
+          }}
+        />
+      )}
     </>
   )
 }

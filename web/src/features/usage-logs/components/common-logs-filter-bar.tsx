@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQueryClient, useIsFetching, useQuery } from '@tanstack/react-query'
 import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import type { Table } from '@tanstack/react-table'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, FileSearch } from 'lucide-react'
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import {
   Tooltip,
   TooltipContent,
@@ -43,6 +44,7 @@ import { getGroups } from '@/features/users/api'
 import { useMediaQuery } from '@/hooks'
 import { getUserGroups } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { cn } from '@/lib/utils'
 
 import { LOG_TYPE_ALL_VALUE, LOG_TYPE_FILTERS } from '../constants'
 import { buildSearchParams } from '../lib/filter'
@@ -125,7 +127,14 @@ export function CommonLogsFilterBar<TData>(
   const queryClient = useQueryClient()
   const searchParams = route.useSearch()
   const { isAdminView: isAdmin } = useLogsViewScope()
-  const { sensitiveVisible, setSensitiveVisible } = useUsageLogsContext()
+  const {
+    sensitiveVisible,
+    setSensitiveVisible,
+    auditLogs,
+    pageLogCount,
+    onlyAudited,
+    setOnlyAudited,
+  } = useUsageLogsContext()
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
   const { data: adminGroups } = useQuery({
     queryKey: ['groups'],
@@ -242,7 +251,6 @@ export function CommonLogsFilterBar<TData>(
       filters: resetFilters,
       logType: LOG_TYPE_ALL_VALUE,
     })
-
     navigate({
       to: '/usage-logs/$section',
       params: { section: 'common' },
@@ -270,6 +278,7 @@ export function CommonLogsFilterBar<TData>(
     !!filters.upstreamRequestId
 
   const hasTypeFilter = logType !== LOG_TYPE_ALL_VALUE
+  // Keep client-side page filter decoupled from server Reset button (F10)
   const hasAdditionalFilters =
     !!filters.model || !!filters.group || hasTypeFilter || hasExpandedFilters
 
@@ -297,7 +306,56 @@ export function CommonLogsFilterBar<TData>(
     'Only used to find historical logs. New records are available in Audit Logs.'
   )
 
-  const statsBar = <CommonLogsStats />
+  // Visually separated local page-level toggle next to global stats; disabled when 0 audited on page (F10)
+  const noAuditedOnPage =
+    pageLogCount > 0 && auditLogs.length === 0 && !onlyAudited
+  const statsBar = (
+    <div className='flex flex-wrap items-center gap-2'>
+      <CommonLogsStats />
+      <Separator
+        orientation='vertical'
+        className='hidden h-4 sm:block'
+        aria-hidden='true'
+      />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type='button'
+              variant={onlyAudited ? 'secondary' : 'outline'}
+              size='sm'
+              aria-disabled={noAuditedOnPage || undefined}
+              aria-pressed={onlyAudited}
+              onClick={() => {
+                if (noAuditedOnPage) return
+                setOnlyAudited(!onlyAudited)
+              }}
+              className={cn(
+                'h-7 gap-1.5 px-2.5 text-xs max-sm:min-h-11',
+                noAuditedOnPage && 'cursor-not-allowed opacity-50'
+              )}
+            />
+          }
+        >
+          <FileSearch className='size-3.5 shrink-0' aria-hidden='true' />
+          <span>{t('Audited on page')}</span>
+          <Badge
+            variant={onlyAudited ? 'default' : 'outline'}
+            className='h-4 px-1 font-mono text-[11px] tabular-nums'
+          >
+            {pageLogCount > 0
+              ? `${auditLogs.length}/${pageLogCount}`
+              : auditLogs.length}
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>
+          {noAuditedOnPage
+            ? t('No logs on the current page have audit details recorded.')
+            : t('Show only logs with audit details on this page')}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  )
   const sensitiveToggle = (
     <Tooltip>
       <TooltipTrigger

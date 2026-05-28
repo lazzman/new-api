@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 interface CopyButtonProps {
   value: string
   children?: ReactNode
+  icon?: ReactNode
   className?: string
   iconClassName?: string
   variant?: 'ghost' | 'outline' | 'default' | 'secondary' | 'destructive'
@@ -40,12 +41,14 @@ interface CopyButtonProps {
   notify?: boolean
   tooltip?: string
   successTooltip?: string
+  onCopyResult?: (success: boolean) => void
   'aria-label'?: string
 }
 
 export function CopyButton({
   value,
   children,
+  icon,
   className,
   iconClassName,
   variant = 'ghost',
@@ -54,6 +57,7 @@ export function CopyButton({
   notify = false,
   tooltip,
   successTooltip,
+  onCopyResult,
   'aria-label': ariaLabel,
 }: CopyButtonProps) {
   const { t } = useTranslation()
@@ -71,13 +75,21 @@ export function CopyButton({
       variant={variant}
       size={size}
       className={cn('shrink-0', className)}
-      onClick={() => copyToClipboard(value)}
+      onClick={() => {
+        if (disabled) return
+        void copyToClipboard(value).then((success) => {
+          onCopyResult?.(success)
+        })
+      }}
       aria-label={isCopied ? copiedAriaLabel : resolvedAriaLabel}
     >
       {isCopied ? (
-        <Check className={cn('text-success', iconClassName)} />
+        <Check
+          className={cn('text-success', iconClassName)}
+          aria-hidden='true'
+        />
       ) : (
-        <Copy className={cn(iconClassName)} />
+        (icon ?? <Copy className={cn(iconClassName)} aria-hidden='true' />)
       )}
       {children}
     </Button>

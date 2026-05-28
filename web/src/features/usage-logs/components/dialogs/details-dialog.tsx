@@ -38,6 +38,7 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Copy,
   Check,
+  FileSearch,
   Route,
   Settings2,
   AlertTriangle,
@@ -550,6 +551,7 @@ interface DetailsDialogProps {
   isRoot: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
+  onOpenAudit?: (log: UsageLog) => void
 }
 
 export function DetailsDialog(props: DetailsDialogProps) {
@@ -728,6 +730,20 @@ export function DetailsDialog(props: DetailsDialogProps) {
       descriptionClassName='sr-only'
       contentHeight='min(72dvh, 720px)'
       bodyClassName='pr-2 sm:pr-4'
+      footer={
+        props.log.has_audit && props.onOpenAudit ? (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            className='gap-1.5 max-sm:min-h-11'
+            onClick={() => props.onOpenAudit?.(props.log)}
+          >
+            <FileSearch className='size-3.5' aria-hidden='true' />
+            {t('Audit Details')}
+          </Button>
+        ) : undefined
+      }
     >
       <div className='w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden py-1 sm:space-y-3'>
         {(other?.is_channel_test ||

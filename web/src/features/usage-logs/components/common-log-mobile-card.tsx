@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { flexRender, type Cell } from '@tanstack/react-table'
-import { ChevronRight, KeyRound } from 'lucide-react'
+import { ChevronRight, FileSearch, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -314,16 +314,35 @@ export function CommonLogMobileCard<TData>(props: {
           )}
         </div>
       )}
-      {contentCell && (
-        <div className='relative min-w-0 border-t pt-2 [&_button]:min-h-8 [&_button]:w-full [&_button]:max-w-full [&_button]:pr-5 [&_button]:text-sm [&_button>span]:line-clamp-2 [&_button>span]:[overflow-wrap:anywhere] [&_button>span]:whitespace-normal'>
-          {flexRender(
-            contentCell.column.columnDef.cell,
-            contentCell.getContext()
+      {(contentCell || log.has_audit) && (
+        <div className='flex min-w-0 flex-col gap-2 border-t pt-2'>
+          {contentCell && (
+            <div className='relative min-w-0 [&_[data-audit-trigger]]:hidden [&_button[data-details-trigger]]:min-h-8 [&_button[data-details-trigger]]:w-full [&_button[data-details-trigger]]:max-w-full [&_button[data-details-trigger]]:pr-5 [&_button[data-details-trigger]]:text-sm [&_button[data-details-trigger]>span]:line-clamp-2 [&_button[data-details-trigger]>span]:[overflow-wrap:anywhere] [&_button[data-details-trigger]>span]:whitespace-normal [&>div]:max-w-none'>
+              {flexRender(
+                contentCell.column.columnDef.cell,
+                contentCell.getContext()
+              )}
+              <ChevronRight
+                aria-hidden='true'
+                className='text-primary pointer-events-none absolute top-2 right-0 size-4'
+              />
+            </div>
           )}
-          <ChevronRight
-            aria-hidden='true'
-            className='text-primary pointer-events-none absolute top-4 right-0 size-4'
-          />
+          {log.has_audit && (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className='min-h-11 w-full justify-between px-3 text-xs font-medium'
+              onClick={() => context.openAuditDialog(log)}
+            >
+              <span className='inline-flex items-center gap-1.5'>
+                <FileSearch className='size-4' aria-hidden='true' />
+                {t('Audit Details')}
+              </span>
+              <ChevronRight className='size-4' aria-hidden='true' />
+            </Button>
+          )}
         </div>
       )}
       <Dialog

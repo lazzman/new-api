@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { ColumnDef } from '@tanstack/react-table'
-import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
+import { FileSearch, GitBranch, KeyRound, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -74,12 +74,16 @@ import {
   isPerCallBilling,
 } from '../../lib/utils'
 import type { LogOtherData } from '../../types'
+import { AuditDialog } from '../dialogs/audit-dialog'
 import { DetailsDialog } from '../dialogs/details-dialog'
 import { LogCostDisplay } from '../log-cost-display'
 import { ModelBadge } from '../model-badge'
 import { RequestPluginLogMarker } from '../request-plugin-record'
 import { TimingMetricsCell, StreamTpsCell } from '../timing-metrics-cell'
-import { useUsageLogsContext } from '../usage-logs-provider'
+import {
+  useOptionalUsageLogsContext,
+  useUsageLogsContext,
+} from '../usage-logs-provider'
 
 interface DetailSegment {
   text: string
@@ -822,9 +826,12 @@ export function useCommonLogsColumns(
       {
         accessorKey: 'content',
         header: t('Details'),
+        enableHiding: false,
         cell: function DetailsCell({ row }) {
           const { t, i18n } = useTranslation()
-          const [dialogOpen, setDialogOpen] = useState(false)
+          const [localDialogOpen, setLocalDialogOpen] = useState(false)
+          const [localAuditOpen, setLocalAuditOpen] = useState(false)
+          const logsContext = useOptionalUsageLogsContext()
           const log = row.original
           const other = parseLogOther(log.other)
 
@@ -884,26 +891,86 @@ export function useCommonLogsColumns(
 
           return (
             <>
-              <button
-                type='button'
-                className='group flex max-w-[200px] items-center gap-1 text-left text-xs'
-                onClick={() => setDialogOpen(true)}
-                title={t('Click to view full details')}
-              >
-                {detailPreview}
-              </button>
-              <DetailsDialog
-                log={log}
-                isAdmin={isAdmin}
-                isRoot={isRoot}
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
-              />
+              <div className='flex max-w-[290px] items-center gap-2'>
+                <button
+                  type='button'
+                  data-details-trigger='true'
+                  className='group focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-1 rounded-sm text-left text-xs focus-visible:ring-2 focus-visible:outline-none'
+                  onClick={() => {
+                    if (logsContext) {
+                      logsContext.openDetailsDialog(log)
+                    } else {
+                      setLocalDialogOpen(true)
+                    }
+                  }}
+                  title={t('Click to view full details')}
+                >
+                  {detailPreview}
+                </button>
+                {log.has_audit && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            data-audit-trigger='true'
+                            className='h-7 shrink-0 gap-1 px-2 !text-xs [&_*]:!text-xs'
+                            onClick={() => {
+                              if (logsContext) {
+                                logsContext.openAuditDialog(log)
+                              } else {
+                                setLocalAuditOpen(true)
+                              }
+                            }}
+                            aria-label={t('Audit Details')}
+                          />
+                        }
+                      >
+                        <FileSearch className='size-3.5' aria-hidden='true' />
+                        <span>{t('Audit')}</span>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <span>{t('Audit Details')}</span>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </div>
+              {!logsContext && (
+                <>
+                  <DetailsDialog
+                    log={log}
+                    isAdmin={isAdmin}
+                    isRoot={isRoot}
+                    open={localDialogOpen}
+                    onOpenChange={setLocalDialogOpen}
+                    onOpenAudit={
+                      log.has_audit
+                        ? () => {
+                            setLocalDialogOpen(false)
+                            setLocalAuditOpen(true)
+                          }
+                        : undefined
+                    }
+                  />
+                  {localAuditOpen && (
+                    <AuditDialog
+                      log={log}
+                      isAdmin={isAdmin}
+                      open={localAuditOpen}
+                      onOpenChange={setLocalAuditOpen}
+                    />
+                  )}
+                </>
+              )}
             </>
           )
         },
-        size: 180,
-        maxSize: 200,
+        size: 270,
+        maxSize: 300,
       }
     )
 

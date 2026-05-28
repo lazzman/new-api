@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -27,6 +27,7 @@ import {
   DataTableRow,
   useDataTable,
 } from '@/components/data-table'
+import { Button } from '@/components/ui/button'
 import {
   getAdminPlans,
   getSelfSubscriptionFull,
@@ -42,6 +43,7 @@ import {
   LOG_TYPE_ALL_VALUE,
   LOG_TYPE_ENUM,
 } from '../constants'
+import type { UsageLog } from '../data/schema'
 import { shouldShowBillingSource } from '../lib/billing-source'
 import { useColumnsByCategory } from '../lib/columns'
 import { parseLogOther } from '../lib/format'
@@ -50,7 +52,11 @@ import type { LogCategory } from '../types'
 import { CommonLogsFilterBar } from './common-logs-filter-bar'
 import { TaskLogsFilterBar } from './task-logs-filter-bar'
 import { UsageLogsMobileList } from './usage-logs-mobile-card'
-import { useLogsViewScope, type LogsViewAccess } from './usage-logs-provider'
+import {
+  useLogsViewScope,
+  useUsageLogsContext,
+  type LogsViewAccess,
+} from './usage-logs-provider'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
 
@@ -201,7 +207,26 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     },
   })
 
-  const logs = data?.items || []
+  const { setAuditLogs, setPageLogCount, onlyAudited, setOnlyAudited } =
+    useUsageLogsContext()
+  const logs = useMemo(() => data?.items ?? [], [data?.items])
+  const auditableLogs = useMemo(
+    () =>
+      logCategory === 'common'
+        ? (logs as UsageLog[]).filter((item) => item.has_audit)
+        : [],
+    [logCategory, logs]
+  )
+  const displayedLogs = useMemo(
+    () => (logCategory === 'common' && onlyAudited ? auditableLogs : logs),
+    [auditableLogs, logCategory, logs, onlyAudited]
+  )
+
+  useEffect(() => {
+    setAuditLogs(auditableLogs)
+    setPageLogCount(logCategory === 'common' ? logs.length : 0)
+  }, [auditableLogs, logCategory, logs.length, setAuditLogs, setPageLogCount])
+
   const columns = useColumnsByCategory(
     logCategory,
     isAdmin,
@@ -211,7 +236,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   const isLoadingData = isLoading || (isFetching && !data)
 
   const { table } = useDataTable({
-    data: logs as Record<string, unknown>[],
+    data: displayedLogs as Record<string, unknown>[],
     columns: columns as ColumnDef<Record<string, unknown>>[],
     columnFilters,
     columnVisibilityStorageKey: getColumnVisibilityStorageKey(
@@ -229,6 +254,31 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   })
 
   const isCommon = logCategory === 'common'
+  const resolvedEmptyTitle =
+    isCommon && onlyAudited
+      ? t('No audited logs on this page')
+      : t('No Logs Found')
+  const resolvedEmptyDescription =
+    isCommon && onlyAudited
+      ? t('No logs on the current page have audit details recorded.')
+      : t(
+          'No usage logs available. Logs will appear here once API calls are made.'
+        )
+  const resolvedEmptyAction =
+    isCommon && onlyAudited ? (
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        className='max-sm:min-h-11'
+        onClick={() => setOnlyAudited(false)}
+      >
+        {t('Show all logs on this page')}
+      </Button>
+    ) : undefined
+
+  const showAuditedScopeNotice =
+    isCommon && onlyAudited && displayedLogs.length > 0
 
   return (
     <DataTablePage
@@ -237,19 +287,45 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       columns={columns as ColumnDef<Record<string, unknown>>[]}
       isLoading={isLoadingData}
       isFetching={isFetching}
-      emptyTitle={t('No Logs Found')}
-      emptyDescription={t(
-        'No usage logs available. Logs will appear here once API calls are made.'
-      )}
+      emptyTitle={resolvedEmptyTitle}
+      emptyDescription={resolvedEmptyDescription}
+      emptyAction={resolvedEmptyAction}
+      afterTable={
+        showAuditedScopeNotice ? (
+          <div className='border-border/60 bg-muted/30 text-muted-foreground flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-xs'>
+            <span>
+              {t(
+                'Showing {{shown}} of {{total}} logs on this page with audit details.',
+                {
+                  shown: displayedLogs.length,
+                  total: logs.length,
+                }
+              )}
+            </span>
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='h-7 px-2 text-xs max-sm:min-h-11'
+              onClick={() => setOnlyAudited(false)}
+            >
+              {t('Show all logs on this page')}
+            </Button>
+          </div>
+        ) : undefined
+      }
       skeletonKeyPrefix='usage-log-skeleton'
       applyHeaderSize
       tableClassName={cn(
-        '[&_[data-slot=table]]:text-[13px] [&_[data-slot=table]_td]:text-[13px] [&_[data-slot=table]_td_*]:text-[13px] [&_[data-slot=table]_th]:text-[13px] [&_[data-slot=table]_th_*]:text-[13px]'
+        '[&_[data-slot=table]]:text-[13px] [&_[data-slot=table]_td]:text-[13px] [&_[data-slot=table]_th]:text-[13px]'
       )}
       mobile={
         <UsageLogsMobileList
           table={table}
           isLoading={isLoadingData}
+          emptyTitle={resolvedEmptyTitle}
+          emptyDescription={resolvedEmptyDescription}
+          emptyAction={resolvedEmptyAction}
           logCategory={logCategory}
         />
       }
