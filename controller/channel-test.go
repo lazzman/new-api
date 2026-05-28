@@ -564,6 +564,12 @@ func runChannelTest(ctx context.Context, channel *model.Channel, testUserID int,
 		}
 	}
 
+	auditSupported := isChannelTestAuditSupported(relayFormat)
+	if auditSupported {
+		common.StoreLogAuditRequestBody(c, jsonData)
+		service.StoreRelayLogAuditSource(c, info)
+	}
+
 	requestBody := bytes.NewBuffer(jsonData)
 	c.Request.Body = io.NopCloser(bytes.NewBuffer(jsonData))
 	resp, err := adaptor.DoRequest(c, info, requestBody)
@@ -630,6 +636,7 @@ func runChannelTest(ctx context.Context, channel *model.Channel, testUserID int,
 			newAPIError: types.NewOpenAIError(bodyErr, types.ErrorCodeBadResponseBody, http.StatusInternalServerError),
 		}
 	}
+	storeChannelTestAuditResponseFallbackIfNeeded(c, relayFormat, result.Header, isStream, respBody)
 	info.SetEstimatePromptTokens(usage.PromptTokens)
 
 	quota, tieredResult := settleTestQuota(info, priceData, usage)
@@ -637,7 +644,7 @@ func runChannelTest(ctx context.Context, channel *model.Channel, testUserID int,
 	milliseconds := tok.Sub(tik).Milliseconds()
 	consumedTime := float64(milliseconds) / 1000.0
 	other := buildTestLogOther(c, info, priceData, usage, tieredResult)
-	model.RecordConsumeLog(c, testUserID, model.RecordConsumeLogParams{
+	logId, logErr := model.RecordConsumeLog(c, testUserID, model.RecordConsumeLogParams{
 		ChannelId:        channel.Id,
 		PromptTokens:     usage.PromptTokens,
 		CompletionTokens: usage.CompletionTokens,
@@ -650,6 +657,9 @@ func runChannelTest(ctx context.Context, channel *model.Channel, testUserID int,
 		Group:            info.UsingGroup,
 		Other:            other,
 	})
+	if logErr == nil && auditSupported {
+		service.RecordLogAuditDetail(c, info, logId)
+	}
 	common.SysLog(common.LogText("testing channel #%d, response: \n%s", channel.Id, string(respBody)))
 	return testResult{
 		context:     c,
@@ -707,6 +717,44 @@ func testTaskImageChannel(c *gin.Context, channel *model.Channel, userID int, im
 		Other:          service.TaskConsumptionOther(c, info, nil),
 	})
 	return testResult{context: c}
+}
+
+func isChannelTestAuditSupported(relayFormat types.RelayFormat) bool {
+	switch relayFormat {
+	case types.RelayFormatOpenAI,
+		types.RelayFormatOpenAIResponses,
+		types.RelayFormatOpenAIResponsesCompaction,
+		types.RelayFormatClaude,
+		types.RelayFormatGemini,
+		types.RelayFormatRerank,
+		types.RelayFormatEmbedding,
+		types.RelayFormatOpenAIImage:
+		return true
+	default:
+		return false
+	}
+}
+
+func storeChannelTestAuditResponseFallbackIfNeeded(c *gin.Context, relayFormat types.RelayFormat, headers http.Header, isStream bool, body []byte) {
+	if c == nil || !needsChannelTestAuditResponseFallback(relayFormat) {
+		return
+	}
+	responseType := "json"
+	if isStream {
+		responseType = "stream"
+	}
+	common.StoreLogAuditResponse(c, headers, responseType, body)
+}
+
+func needsChannelTestAuditResponseFallback(relayFormat types.RelayFormat) bool {
+	switch relayFormat {
+	case types.RelayFormatRerank,
+		types.RelayFormatEmbedding,
+		types.RelayFormatOpenAIImage:
+		return true
+	default:
+		return false
+	}
 }
 
 func attachTestBillingRequestInput(info *relaycommon.RelayInfo, request dto.Request) error {

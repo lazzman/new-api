@@ -40,6 +40,7 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 	if err != nil {
 		return nil, types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
 	}
+	common.StoreLogAuditResponse(c, resp.Header, "json", responseBody)
 	responsesResponse, apiErr := decodeResponsesResponse(info, resp.StatusCode, responseBody)
 	if apiErr != nil {
 		return nil, apiErr

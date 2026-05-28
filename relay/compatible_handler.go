@@ -99,6 +99,9 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 		if newAPIError = requestplugin.PassThrough(c, info, storage); newAPIError != nil {
 			return newAPIError
 		}
+		if auditBody, auditErr := storage.Bytes(); auditErr == nil {
+			common.StoreLogAuditRequestBody(c, auditBody)
+		}
 		if common.DebugEnabled {
 			if debugBytes, bErr := storage.Bytes(); bErr == nil {
 				logger.LogDebug(c, "requestBody: %s", debugBytes)
@@ -142,6 +145,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 		}
 
 		logger.LogDebug(c, "text request body: %s", jsonData)
+		common.StoreLogAuditRequestBody(c, jsonData)
 
 		body, closer, err := relaycommon.NewOutboundJSONBody(jsonData)
 		if err != nil {
@@ -151,6 +155,7 @@ func TextHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *types
 		jsonData = nil
 		requestBody = body
 	}
+	service.StoreRelayLogAuditSource(c, info)
 
 	usage, apiErr := doTextRequest(c, info, adaptor, requestBody)
 	if apiErr != nil {
@@ -181,6 +186,11 @@ func doTextRequest(c *gin.Context, info *relaycommon.RelayInfo, adaptor channel.
 			apiErr := service.RelayErrorHandler(c.Request.Context(), resp, false)
 			service.ResetStatusCode(apiErr, statusCodeMapping)
 			return nil, apiErr
+		}
+	}
+	if info.RelayMode == relayconstant.RelayModeResponses || info.RelayMode == relayconstant.RelayModeResponsesCompact {
+		if err := common.StoreLogAuditResponseAndResetBody(c, resp); err != nil {
+			return nil, types.NewOpenAIError(fmt.Errorf("read audit response body: %w", err), types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
 		}
 	}
 	result, apiErr := adaptor.DoResponse(c, resp, info)

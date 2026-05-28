@@ -32,6 +32,7 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	if err != nil {
 		return nil, types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
 	}
+	common.StoreLogAuditResponse(c, resp.Header, "json", body)
 
 	responsesResp, apiErr := decodeResponsesResponse(info, resp.StatusCode, body)
 	if responsesResp.FailureType() == dto.ResponsesEventCancelled {
