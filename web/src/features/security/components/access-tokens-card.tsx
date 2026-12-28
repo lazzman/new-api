@@ -108,7 +108,7 @@ export function AccessTokensCard() {
     )
   } else if (access.list.isError || !list) {
     content = (
-      <div role='alert'>
+      <div>
         <ErrorState
           className='min-h-40'
           title={t('Failed to load access tokens')}
